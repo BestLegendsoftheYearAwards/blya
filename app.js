@@ -1371,22 +1371,27 @@ initializePublicSite();
   const stageElement = document.getElementById('countdown-stage');
   const dateElement = document.getElementById('countdown-date');
 
-  const stages = [
+
+const stages = [
   {
     date: new Date('2026-12-01T00:00:00+05:00'),
     title: 'Следующий этап: Приём номинаций'
   },
   {
-    date: new Date('2026-12-11T00:00:00+05:00'),
+    date: new Date('2026-12-12T00:00:00+05:00'),
+    title: 'Следующий этап: Проверка и утверждение номинаций'
+  },
+  {
+    date: new Date('2026-12-14T00:00:00+05:00'),
     title: 'Следующий этап: Голосование'
   },
   {
     date: new Date('2026-12-21T00:00:00+05:00'),
-    title: 'Следующий этап: Подведение итогов'
+    title: 'Следующий этап: Подготовка и проверка результатов'
   },
   {
     date: new Date('2027-01-01T12:00:00+05:00'),
-    title: 'Следующий этап: Подведение итогов'
+    title: 'Публикация результатов'
   }
 ];
 
