@@ -39,6 +39,8 @@ function showParticipantPanel(show) {
 
 let siteServerTime = null;
 let siteClientTime = null;
+let publicScheduleSettings = null;
+let scheduleTicker = null;
 
 async function loadPublicSiteState() {
   const { data, error } = await blyaSupabase.rpc(
@@ -57,10 +59,13 @@ async function loadPublicSiteState() {
     return;
   }
 
-  siteServerTime = new Date(settings.server_now).getTime();
-  siteClientTime = Date.now();
+siteServerTime = new Date(settings.server_now).getTime();
+siteClientTime = Date.now();
 
-  updateSitePhase(settings);
+publicScheduleSettings = settings;
+
+updateSitePhase(settings);
+updateCountdown(settings);
 }
 
 function updateSitePhase(settings) {
@@ -131,6 +136,118 @@ function updateSitePhase(settings) {
     if (resultsPanel) resultsPanel.hidden = false;
     loadPublicResults();
   }
+}
+
+
+// ТАЙМЕР ТЕКУЩЕГО И СЛЕДУЮЩЕГО ЭТАПА B.L.Y.A.
+
+function updateCountdown(settings = publicScheduleSettings) {
+  if (!settings || siteServerTime === null || siteClientTime === null) {
+    return;
+  }
+
+  const currentElement = document.getElementById('countdown-current-stage');
+  const nextElement = document.getElementById('countdown-stage');
+  const dateElement = document.getElementById('countdown-date');
+
+  const daysElement = document.getElementById('countdown-days');
+  const hoursElement = document.getElementById('countdown-hours');
+  const minutesElement = document.getElementById('countdown-minutes');
+  const secondsElement = document.getElementById('countdown-seconds');
+
+  if (
+    !currentElement || !nextElement || !dateElement ||
+    !daysElement || !hoursElement || !minutesElement || !secondsElement
+  ) {
+    return;
+  }
+
+  const now = siteServerTime + (Date.now() - siteClientTime);
+
+  const nominationsOpen = new Date(settings.nominations_open_at).getTime();
+  const nominationsClose = new Date(settings.nominations_close_at).getTime();
+  const votingOpen = new Date(settings.voting_open_at).getTime();
+  const votingClose = new Date(settings.voting_close_at).getTime();
+  const resultsPublish = new Date(settings.results_publish_at).getTime();
+
+  let phase;
+
+  if (now < nominationsOpen) {
+    phase = 'before';
+  } else if (now <= nominationsClose) {
+    phase = 'nominations';
+  } else if (now < votingOpen) {
+    phase = 'between';
+  } else if (now <= votingClose) {
+    phase = 'voting';
+  } else if (now < resultsPublish) {
+    phase = 'waiting';
+  } else {
+    phase = 'results';
+  }
+
+  const stages = {
+    before: {
+      current: 'Ожидание начала приёма предложений',
+      end: nominationsOpen,
+      next: 'Приём предложений по номинациям'
+    },
+    nominations: {
+      current: 'Приём предложений по номинациям',
+      end: nominationsClose,
+      next: 'Проверка и утверждение номинаций'
+    },
+    between: {
+      current: 'Проверка и утверждение номинаций',
+      end: votingOpen,
+      next: 'Голосование'
+    },
+    voting: {
+      current: 'Голосование',
+      end: votingClose,
+      next: 'Подготовка и проверка результатов'
+    },
+    waiting: {
+      current: 'Подготовка и проверка результатов',
+      end: resultsPublish,
+      next: 'Публикация результатов'
+    },
+    results: {
+      current: 'Результаты опубликованы',
+      end: null,
+      next: 'Все этапы завершены'
+    }
+  };
+
+  const stage = stages[phase];
+
+  currentElement.textContent = stage.current;
+  nextElement.textContent = stage.next;
+
+  if (stage.end === null) {
+    dateElement.textContent = 'Результаты опубликованы';
+
+    daysElement.textContent = '00';
+    hoursElement.textContent = '00';
+    minutesElement.textContent = '00';
+    secondsElement.textContent = '00';
+
+    return;
+  }
+
+  dateElement.textContent = 'Время до окончания этапа:';
+
+  const difference = Math.max(0, stage.end - now);
+
+  const days = Math.floor(difference / 86400000);
+  const hours = Math.floor((difference % 86400000) / 3600000);
+  const minutes = Math.floor((difference % 3600000) / 60000);
+  const seconds = Math.floor((difference % 60000) / 1000);
+
+  daysElement.textContent = String(days).padStart(2, '0');
+  hoursElement.textContent = String(hours).padStart(2, '0');
+  minutesElement.textContent = String(minutes).padStart(2, '0');
+  secondsElement.textContent = String(seconds).padStart(2, '0');
 }
 
 // ПУБЛИЧНЫЕ РЕЗУЛЬТАТЫ
@@ -222,12 +339,24 @@ async function loadPublicResults() {
 
 // ЗАПУСК РАСПИСАНИЯ
 
+
 async function initializePublicSite() {
   await loadPublicSiteState();
 
   if (currentSitePhase === 'voting') {
     await restoreParticipantSession();
   }
+
+  if (scheduleTicker) {
+    clearInterval(scheduleTicker);
+  }
+
+  scheduleTicker = setInterval(() => {
+    if (!publicScheduleSettings) return;
+
+    updateSitePhase(publicScheduleSettings);
+    updateCountdown(publicScheduleSettings);
+  }, 1000);
 
   setInterval(async () => {
     await loadPublicSiteState();
@@ -1358,82 +1487,7 @@ initializePublicSite();
   updateCarousel();
   setInterval(updateCarousel, 2800);
 })();
-// ТАЙМЕР ДО СЛЕДУЮЩЕГО ЭТАПА B.L.Y.A.
-(function () {
-  const panel = document.getElementById('countdown-panel');
 
-  if (!panel) return;
-
-  const daysElement = document.getElementById('countdown-days');
-  const hoursElement = document.getElementById('countdown-hours');
-  const minutesElement = document.getElementById('countdown-minutes');
-  const secondsElement = document.getElementById('countdown-seconds');
-  const stageElement = document.getElementById('countdown-stage');
-  const dateElement = document.getElementById('countdown-date');
-
-
-const stages = [
-  {
-    date: new Date('2026-12-01T00:00:00+05:00'),
-    title: 'Следующий этап: Приём номинаций'
-  },
-  {
-    date: new Date('2026-12-12T00:00:00+05:00'),
-    title: 'Следующий этап: Проверка и утверждение номинаций'
-  },
-  {
-    date: new Date('2026-12-14T00:00:00+05:00'),
-    title: 'Следующий этап: Голосование'
-  },
-  {
-    date: new Date('2026-12-21T00:00:00+05:00'),
-    title: 'Следующий этап: Подготовка и проверка результатов'
-  },
-  {
-    date: new Date('2027-01-01T12:00:00+05:00'),
-    title: 'Публикация результатов'
-  }
-];
-
-  function updateCountdown() {
-    if (siteServerTime === null || siteClientTime === null) {
-      stageElement.textContent = 'Загружаем время...';
-      return;
-    }
-
-    const now = siteServerTime + (Date.now() - siteClientTime);
-
-    const nextStage = stages.find(stage => stage.date.getTime() > now);
-
-    if (!nextStage) {
-      stageElement.textContent = 'Все этапы B.L.Y.A. завершены!';
-      dateElement.textContent = 'С Новым 2027 годом!';
-      daysElement.textContent = '00';
-      hoursElement.textContent = '00';
-      minutesElement.textContent = '00';
-      secondsElement.textContent = '00';
-      return;
-    }
-
-    const difference = nextStage.date.getTime() - now;
-
-    const days = Math.floor(difference / 86400000);
-    const hours = Math.floor((difference % 86400000) / 3600000);
-    const minutes = Math.floor((difference % 3600000) / 60000);
-    const seconds = Math.floor((difference % 60000) / 1000);
-
-    daysElement.textContent = String(days).padStart(2, '0');
-    hoursElement.textContent = String(hours).padStart(2, '0');
-    minutesElement.textContent = String(minutes).padStart(2, '0');
-    secondsElement.textContent = String(seconds).padStart(2, '0');
-
-    stageElement.textContent = nextStage.title.replace('Следующий этап: ', '');
-    dateElement.textContent = 'До следующего этапа:';
-  }
-
-  updateCountdown();
-  setInterval(updateCountdown, 1000);
-})();
 // Работа меню навигации
 const menuToggle = document.getElementById('menu-toggle');
 const siteMenu = document.getElementById('site-menu');

@@ -1281,6 +1281,7 @@ label {
   visibility: visible;
   pointer-events: auto;
 }
+
 /* ТАЙМЕР B.L.Y.A. */
 
 .countdown-panel {
@@ -1297,17 +1298,40 @@ label {
     inset 0 0 20px rgba(210, 225, 255, 0.06);
 }
 
-.countdown-panel h2 {
-  margin: 0 0 20px;
-  color: #dce7fa;
-  font-size: 1.15rem;
-  letter-spacing: 3px;
+/* Общие настройки надписей внутри таймера */
+.countdown-panel > p {
+  margin: 0;
+  line-height: 1.4;
 }
 
+/* Заголовки трёх групп */
+.countdown-heading {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 6px !important;
+  position: static;
+}
+
+/* Название текущего этапа */
+#countdown-current-stage {
+  font-size: 1.5rem;
+  font-weight: 400;
+  margin-bottom: 24px;
+}
+
+/* Надпись перед цифрами таймера */
+#countdown-date {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 6px !important;
+}
+
+/* Сетка цифр таймера */
 .countdown-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
+  margin-bottom: 24px;
 }
 
 .countdown-unit {
@@ -1334,18 +1358,22 @@ label {
   letter-spacing: 1px;
 }
 
+/* Название следующего этапа */
 #countdown-stage {
-  margin: 20px 0 5px;
-  color: #f0f4ff;
-  font-weight: 600;
-}
-
-#countdown-date {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.4;
   margin: 0;
-  color: #aebfdd;
-  font-size: 0.9rem;
+  position: static;
 }
 
+/* Расстояние между заголовком и названием следующего этапа */
+.countdown-grid + .countdown-heading {
+  margin-bottom: 6px !important;
+}
+
+/* Отображение на телефонах */
 @media (max-width: 480px) {
   .countdown-panel {
     padding: 18px 10px;
@@ -1359,27 +1387,8 @@ label {
     padding: 12px 2px;
   }
 }
-/* Настройка заголовков таймера */
-.countdown-heading {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin: 0 0 5px;
-  position: relative;
-  top: -8px;
-}
 
-#countdown-stage {
-  font-size: 2rem;
-  font-weight: 800;
-  margin: 0 0 22px;
-  position: relative;
-  top: -8px;
-}
 
-#countdown-date {
-  font-size: 1.1rem;
-  margin: 0 0 15px;
-}
 /* Меню навигации */
 .menu-toggle {
   position: fixed;
