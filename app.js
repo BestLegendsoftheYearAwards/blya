@@ -18,6 +18,24 @@ function setText(id, value) {
 }
 
 let currentSitePhase = 'loading';
+const ROUND_TWO_NOMINATION_IDS = [
+  '2622b162-1fcf-4ff3-aaf3-f28a5ae9f2c5',
+  '038a021c-cc52-4bf2-a0a0-cd33813b0c90',
+  '3ba9b523-4384-47a2-a6cf-56ccd96bfa26'
+];
+
+const ROUND_TWO_OPEN_UTC = Date.parse('2026-12-21T19:00:00Z');
+const ROUND_TWO_CLOSE_UTC = Date.parse('2026-12-22T19:00:00Z');
+
+let roundTwoSessionRestoreStarted = false;
+
+function isRoundTwoOpen() {
+  if (siteServerTime === null || siteClientTime === null) return false;
+
+  const now = siteServerTime + (Date.now() - siteClientTime);
+
+  return now >= ROUND_TWO_OPEN_UTC && now < ROUND_TWO_CLOSE_UTC;
+}
 
 function showParticipantPanel(show) {
   const loginPanel = document.getElementById('participant-login-panel');
@@ -25,7 +43,7 @@ function showParticipantPanel(show) {
 
   if (!loginPanel || !votingPanel) return;
 
-  if (currentSitePhase !== 'voting') {
+  if (currentSitePhase !== 'voting' && !isRoundTwoOpen()) {
     loginPanel.hidden = true;
     votingPanel.hidden = true;
     return;
@@ -95,8 +113,6 @@ function updateSitePhase(settings) {
     phase = 'results';
   }
 
-  if (phase === currentSitePhase) return;
-
   currentSitePhase = phase;
 
   const proposalPanel = document.getElementById('proposal-panel');
@@ -112,10 +128,6 @@ function updateSitePhase(settings) {
   if (noticePanel) noticePanel.hidden = true;
   if (resultsPanel) resultsPanel.hidden = true;
 
- if (phase === 'before') {
-    if (noticePanel) noticePanel.hidden = true;
-  }
-
   if (phase === 'nominations') {
     if (proposalPanel) proposalPanel.hidden = false;
   }
@@ -128,7 +140,16 @@ function updateSitePhase(settings) {
     if (noticePanel) noticePanel.hidden = false;
     if (noticeText) {
       noticeText.textContent =
-        'Голосование "B.L.Y.A. 2026" окончено! Спасибо Вам за Ваши голоса!'
+        'Голосование "B.L.Y.A. 2026" окончено! Спасибо Вам за Ваши голоса!';
+    }
+
+    if (isRoundTwoOpen()) {
+      showParticipantPanel(false);
+
+      if (!roundTwoSessionRestoreStarted) {
+        roundTwoSessionRestoreStarted = true;
+        restoreParticipantSession();
+      }
     }
   }
 
@@ -343,8 +364,14 @@ async function loadPublicResults() {
 async function initializePublicSite() {
   await loadPublicSiteState();
 
-  if (currentSitePhase === 'voting') {
-    await restoreParticipantSession();
+    if (
+    currentSitePhase === 'voting' ||
+    isRoundTwoOpen()
+  ) {
+    if (!roundTwoSessionRestoreStarted) {
+      roundTwoSessionRestoreStarted = true;
+      await restoreParticipantSession();
+    }
   }
 
   if (scheduleTicker) {
@@ -628,8 +655,15 @@ async function loadParticipantVoting() {
   }
 
   const votes = Array.isArray(state.votes) ? state.votes : [];
+const roundTwoOpen = state.round_two_open === true;
+const votingAvailable = state.voting_open === true || roundTwoOpen;
 
-  if (state.voting_open) {
+  if (roundTwoOpen) {
+    setText(
+      'voting-period-status',
+      'Дополнительное голосование открыто! Выбирай варианты.'
+    );
+  } else if (votingAvailable) {
     setText('voting-period-status', 'Голосование открыто! Выбирай варианты.');
   } else {
     const now = new Date();
@@ -663,8 +697,13 @@ async function loadParticipantVoting() {
     list.textContent = 'Ошибка загрузки номинаций: ' + nominationsError.message;
     return;
   }
+  const visibleNominations = roundTwoOpen
+    ? nominations.filter(nomination =>
+        ROUND_TWO_NOMINATION_IDS.includes(nomination.id)
+      )
+    : nominations;
 
-  if (!nominations.length) {
+    if (!visibleNominations.length) {
     list.textContent = 'Пока нет доступных номинаций.';
     return;
   }
@@ -1333,7 +1372,7 @@ async function loadAdminResults() {
 
   list.innerHTML = '';
 
-  for (const nomination of nominations) {
+  for (const nomination of visibleNominations) {
     const section = document.createElement('div');
     const heading = document.createElement('h4');
     heading.textContent = nomination.title;
