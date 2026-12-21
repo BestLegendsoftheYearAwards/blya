@@ -120,7 +120,12 @@ function updateSitePhase(settings) {
   const votingPanel = document.getElementById('voting-panel');
   const noticePanel = document.getElementById('phase-notice-panel');
   const noticeText = document.getElementById('phase-notice-text');
-  const resultsPanel = document.getElementById('public-results-panel');
+    const resultsPanel = document.getElementById('public-results-panel');
+  const countdownPanel = document.getElementById('countdown-panel');
+
+  if (countdownPanel) {
+    countdownPanel.hidden = phase === 'results';
+  }
 
   if (proposalPanel) proposalPanel.hidden = true;
   if (loginPanel) loginPanel.hidden = true;
@@ -277,15 +282,15 @@ async function loadPublicResults() {
   const list = document.getElementById('public-results-list');
   if (!list) return;
 
-  list.textContent = 'Загружаем результаты...';
+  list.textContent = 'Загружаем победителей...';
 
   const { data, error } = await blyaSupabase.rpc(
-    'blya_get_public_results'
+    'blya_get_public_winners'
   );
 
   if (error) {
-    list.textContent = 'Не удалось загрузить результаты.';
-    console.error('Ошибка публичных результатов:', error.message);
+    list.textContent = 'Не удалось загрузить победителей.';
+    console.error('Ошибка загрузки победителей:', error.message);
     return;
   }
 
@@ -296,63 +301,30 @@ async function loadPublicResults() {
 
   list.innerHTML = '';
 
-  const groups = new Map();
-
-  for (const item of data) {
-    if (!groups.has(item.nomination_id)) {
-      groups.set(item.nomination_id, {
-        title: item.nomination_title,
-        options: [],
-        total: Number(item.total_votes || 0)
-      });
-    }
-
-    if (item.option_id) {
-      groups.get(item.nomination_id).options.push({
-        label: item.option_label,
-        votes: Number(item.vote_count || 0)
-      });
-    }
-  }
-
-  for (const nomination of groups.values()) {
+  for (const winner of data) {
     const section = document.createElement('section');
     section.className = 'nomination-card';
 
-    const heading = document.createElement('h3');
-    heading.textContent = nomination.title;
-    section.appendChild(heading);
-
-    if (nomination.options.length === 0) {
-      const empty = document.createElement('p');
-      empty.textContent = 'Варианты ответов отсутствуют.';
-      section.appendChild(empty);
-    } else {
-      const highest = Math.max(
-        ...nomination.options.map(option => option.votes)
-      );
-
-      for (const option of nomination.options) {
-        const line = document.createElement('p');
-
-        line.textContent =
-          option.label + ': ' + option.votes +
-          (option.votes === 1 ? ' голос' :
-            option.votes >= 2 && option.votes <= 4 ? ' голоса' : ' голосов');
-
-        section.appendChild(line);
-
-        if (highest > 0 && option.votes === highest) {
-          const winner = document.createElement('strong');
-          winner.textContent = 'Победитель';
-          section.appendChild(winner);
-        }
-      }
+    if (winner.image_url) {
+      const image = document.createElement('img');
+      image.src = winner.image_url;
+      image.alt = winner.option_label || winner.nomination_title;
+      image.style.width = '100%';
+      image.style.maxWidth = '500px';
+      image.style.height = 'auto';
+      image.style.display = 'block';
+      image.style.margin = '0 auto 16px';
+      image.style.borderRadius = '12px';
+      section.appendChild(image);
     }
 
-    const total = document.createElement('p');
-    total.textContent = 'Всего голосов: ' + nomination.total;
-    section.appendChild(total);
+    const heading = document.createElement('h3');
+    heading.textContent = winner.nomination_title;
+    section.appendChild(heading);
+
+    const name = document.createElement('p');
+    name.textContent = winner.option_label;
+    section.appendChild(name);
 
     list.appendChild(section);
   }
