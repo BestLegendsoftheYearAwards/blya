@@ -44,12 +44,6 @@ function showParticipantPanel(show) {
 
   if (!loginPanel || !votingPanel) return;
 
-  if (currentSitePhase !== 'voting' && !isRoundTwoOpen()) {
-    loginPanel.hidden = true;
-    votingPanel.hidden = true;
-    return;
-  }
-
   loginPanel.hidden = show;
   votingPanel.hidden = !show;
 }
