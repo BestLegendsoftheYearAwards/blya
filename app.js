@@ -28,6 +28,7 @@ const ROUND_TWO_OPEN_UTC = Date.parse('2026-12-21T19:00:00Z');
 const ROUND_TWO_CLOSE_UTC = Date.parse('2026-12-22T19:00:00Z');
 
 let roundTwoSessionRestoreStarted = false;
+let participantAuthenticated = false;
 
 function isRoundTwoOpen() {
   if (siteServerTime === null || siteClientTime === null) return false;
@@ -137,26 +138,27 @@ function updateSitePhase(settings) {
     if (proposalPanel) proposalPanel.hidden = false;
   }
 
-  if (phase === 'voting') {
-    showParticipantPanel(false);
-  }
+if (phase === 'voting') {
+  showParticipantPanel(participantAuthenticated);
+}
 
   if (phase === 'waiting') {
-    if (noticePanel) noticePanel.hidden = false;
-    if (noticeText) {
-      noticeText.textContent =
-        'Голосование "B.L.Y.A. 2026" окончено! Спасибо Вам за Ваши голоса!';
-    }
+  if (noticePanel) noticePanel.hidden = false;
 
-    if (isRoundTwoOpen()) {
-      showParticipantPanel(false);
+  if (noticeText) {
+    noticeText.textContent =
+      'Голосование "B.L.Y.A. 2026" окончено! Спасибо Вам за Ваши голоса!';
+  }
 
-      if (!roundTwoSessionRestoreStarted) {
-        roundTwoSessionRestoreStarted = true;
-        restoreParticipantSession();
-      }
+  if (isRoundTwoOpen()) {
+    showParticipantPanel(participantAuthenticated);
+
+    if (!roundTwoSessionRestoreStarted) {
+      roundTwoSessionRestoreStarted = true;
+      restoreParticipantSession();
     }
   }
+}
 
   if (phase === 'results') {
     if (resultsPanel) resultsPanel.hidden = false;
@@ -592,7 +594,8 @@ if (participantLoginForm) {
       codeInput.value = '';
       status.textContent = '';
 
-      showParticipantPanel(true);
+participantAuthenticated = true;
+showParticipantPanel(true);
 
       setText(
         'participant-welcome',
@@ -693,10 +696,10 @@ const votingAvailable = state.voting_open === true || roundTwoOpen;
 
   list.innerHTML = '';
 
-  for (const groupNo of [1, 2]) {
-    const groupNominations = nominations.filter(
-      nomination => nomination.group_no === groupNo
-    );
+ for (const groupNo of [1, 2]) {
+  const groupNominations = visibleNominations.filter(
+    nomination => nomination.group_no === groupNo
+  );
 
     if (!groupNominations.length) continue;
 
@@ -749,7 +752,7 @@ const votingAvailable = state.voting_open === true || roundTwoOpen;
 
         card.appendChild(result);
 
-      } else if (state.voting_open) {
+      } else if (votingAvailable) {
         const form = document.createElement('form');
         const radioName = 'vote-' + nomination.id;
 
@@ -857,7 +860,8 @@ const participantLogout = document.getElementById('participant-logout');
 if (participantLogout) {
   participantLogout.addEventListener('click', async () => {
     await blyaSupabase.auth.signOut();
-    showParticipantPanel(false);
+participantAuthenticated = false;
+showParticipantPanel(false);
 
     setText('participant-login-status', 'Ты вышел из аккаунта.');
   });
@@ -879,7 +883,8 @@ async function restoreParticipantSession() {
     return;
   }
 
-  showParticipantPanel(true);
+  participantAuthenticated = true;
+showParticipantPanel(true);
 
   setText(
     'participant-welcome',
