@@ -25,7 +25,7 @@ const ROUND_TWO_NOMINATION_IDS = [
 ];
 
 const ROUND_TWO_OPEN_UTC = Date.parse('2026-12-21T19:00:00Z');
-const ROUND_TWO_CLOSE_UTC = Date.parse('2026-12-22T19:00:00Z');
+const ROUND_TWO_CLOSE_UTC = Date.parse('2026-12-23T19:00:00Z');
 
 let roundTwoSessionRestoreStarted = false;
 let participantAuthenticated = false;
